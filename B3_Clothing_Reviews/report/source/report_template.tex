@@ -1,0 +1,139 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,left=1.55cm,right=1.55cm,top=1.3cm,bottom=1.2cm,columnsep=0.55cm]{geometry}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,url,array}\graphicspath{{./}{../figures/}{../../figures/}{figures/}}
+\usepackage[font=footnotesize,labelfont=bf,skip=2pt]{caption}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\setlength{\parindent}{9pt}\setlength{\parskip}{0pt}
+\titleformat{\section}{\normalfont\fontsize{10}{11}\selectfont\bfseries}{\thesection.}{0.4em}{}
+\titleformat{\subsection}{\normalfont\fontsize{10}{11}\selectfont\bfseries\itshape}{\thesubsection}{0.4em}{}
+\titlespacing*{\section}{0pt}{3pt}{1.5pt}
+\titlespacing*{\subsection}{0pt}{2pt}{1pt}
+\setlength{\textfloatsep}{3pt plus 1pt minus 1pt}\setlength{\floatsep}{3pt plus 1pt minus 1pt}\setlength{\intextsep}{3pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{2pt}\setlength{\belowcaptionskip}{0pt}
+\renewcommand{\topfraction}{0.95}\renewcommand{\bottomfraction}{0.95}\renewcommand{\textfraction}{0.05}\renewcommand{\floatpagefraction}{0.9}
+\pagestyle{empty}
+\newcommand{\StudentName}{Bilal Nadeem}
+\newcommand{\RollNo}{70177766}
+\newcommand{\Section}{BSRAI-B}
+\newcommand{\GitUser}{Bilal-code-ai}
+\sloppy
+\begin{document}
+\twocolumn[{%
+\begin{center}
+{\footnotesize\bfseries THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[3pt]
+{\Large\bfseries Task B3: Predicting Star Ratings of E-Commerce Clothing Reviews}\\[3pt]
+{\small \StudentName\ $|$ Roll No.\ \RollNo\ $|$ Section \Section}\\[1pt]
+{\footnotesize Repository: \url{https://github.com/\GitUser/AI101-ML-Assignment-\RollNo} $|$ Instructor: Dr.\ Muhammad Awais, AI Architect}
+\end{center}
+\vspace{-2pt}
+\centering\includegraphics[width=\textwidth]{fig1_eda.pdf}\\[1pt]
+\captionof{figure}{EDA: (a) 5-star reviews dominate; (b) review length by rating; (c) reviewer age; (d) rating mix by department.}\label{fig:eda}
+\vspace{2pt}
+}]
+
+\section{Introduction}
+Retailers receive thousands of free-text reviews, and a model that reads a review and predicts its star rating helps to triage feedback and monitor customer sentiment. We predict the 1--5 star rating of <<n_clean>> clothing reviews from the text and from product and reviewer metadata, comparing logistic regression, a linear SVM and LightGBM with and without class weighting. \textbf{Main finding:} <<bw>><<bf>> on TF-IDF plus structured features reached a test macro-F1 of <<bk_mf1>> (accuracy <<bk_acc>>, ordinal MAE <<bk_mae>> stars); the text carries almost all the signal (structured features alone: <<struct_mf1>>).
+
+\section{Problem Statement}
+Input $\mathbf{x}$: the review title and text, reviewer age, positive-feedback count, review length, and division, department and class of the item. Output $y\in\{1,\dots,5\}$ stars. This is a supervised multi-class (ordinal) \emph{classification} task; the primary metric is \emph{macro-F1}, with accuracy, weighted-F1, per-class recall and ordinal MAE (mean $|\hat y-y|$) as secondary metrics. Constraints: heavy imbalance (<<maj>>\% are 5-star, so always predicting 5 gives <<maj>>\% accuracy), ordered labels, and \textbf{leakage:} the column \texttt{Recommended IND} is \emph{not} used, because the customer fills it in at the same moment as the rating, so it would not be available when a prediction is needed.
+
+\section{Dataset Used}
+Women's E-Commerce Clothing Reviews, Kaggle~\cite{brooks}, CC0 licence as listed on the Kaggle page: anonymised reviews written by customers of a real clothing retailer, with 10 columns: title, review text, rating (target), age, positive feedback count, \texttt{Recommended IND} (unused), division, department, class, and an item ID (unused). \textbf{Cleaning:} the file has <<n_raw>> reviews; <<n_empty>> with empty text were removed (<<n_after_empty>> left), then <<n_dup>> repeated texts (kept one copy), giving <<n_clean>>. Title and text were merged into one field; 13 rows with a missing division, department and class got the category ``Missing''.
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarise the data. Longer reviews are not more positive (mean <<wlen1>> words for 1-star, <<wlen3>> for 3-star, <<wlen5>> for 5-star), and the 5-star share varies from <<dept_lo>>\% to <<dept_hi>>\% across departments.
+\begin{table}[h]
+\centering\footnotesize
+\caption{Dataset statistics.}\label{tab:stats}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{5.2cm}@{}}
+\toprule Property & Value \\\midrule
+Samples (after cleaning) & <<n_clean>> (<<n_raw>> raw $-$ <<n_empty>> empty $-$ <<n_dup>> duplicates) \\
+Features (numeric / categorical / text) & 3 / 3 / 1 (<<ntf>> TF-IDF terms + <<nstruct>> structured columns) \\
+Target: classes or range & 1--5 stars (5 classes) \\
+Class distribution / target mean$\pm$sd & 1--5 stars: <<dist>>\% \\
+Missing values (\%) & 0.06 (13 rows: division, department, class); Age and feedback count: 0 \\
+Text length & mean <<words_mean>>, median <<words_med>> words \\
+Age & <<age_mean>> $\pm$ <<age_sd>> years (<<age_min>>--<<age_max>>) \\
+Train / validation / test & <<ntr>> / <<nva>> / <<nte>> \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised 5-class classification (labels treated as nominal; ordinality is reflected in the MAE). Models: multinomial Logistic Regression (baseline), Linear SVM (margin-based linear model) and LightGBM (non-linear trees), each with and without \texttt{class\_weight=balanced}. Features: TF-IDF of word uni- and bi-grams on title+text, standardised Age, $\log(1+\text{feedback})$ and word count, and one-hot division, department and class, combined in one \texttt{ColumnTransformer}.
+
+\subsection{Data Split Approach}
+Stratified 70/15/15 split by rating (seed 42). Vectoriser, scaler and encoder are fitted on the training split only; hyper-parameters and the final model are chosen by validation macro-F1; each final model is evaluated once on the test set. Empty and repeated texts were removed before splitting. LightGBM uses the 3{,}000 most frequent TF-IDF terms to keep CPU time low.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:hp} gives the search spaces and the selected values (without / with balancing).
+\begin{table}[h]
+\centering\footnotesize
+\caption{Hyperparameter settings.}\label{tab:hp}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
+\toprule Model & Search space & Selected \\\midrule
+Logistic Reg. & $C\in\{0.3,1,3,10\}$, lbfgs & $C$=<<lr_none>> / <<lr_bal>> \\\addlinespace[2pt]
+Linear SVM & $C\in\{0.03,0.1,0.3,1\}$ & $C$=<<svm_none>> / <<svm_bal>> \\\addlinespace[2pt]
+LightGBM & <<gb_n>> trees, leaves $\in\{7,15\}$, lr 0.1, colsample 0.5, subsample 0.8 & leaves <<gb_none>> / <<gb_bal>> \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:res} compares all models on the same <<nte>>-review test set. Runs used a CPU runtime (no GPU), Python <<py>>, scikit-learn <<sk>>, LightGBM <<lgb>>, seed 42; the whole notebook took <<secs>>\,s.
+\begin{table}[h]
+\centering\footnotesize
+\caption{Test-set results. Best value in bold; Val F1 = validation macro-F1.}\label{tab:res}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule Model & Weights & Val F1 & Acc. & Macro-F1 & Wt-F1 & MAE \\\midrule
+<<t3>>\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering\footnotesize
+\caption{Ablation and 3-class re-framing (best model, test set).}\label{tab:abl}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule Setting & Features & Acc. & Macro-F1 & MAE \\\midrule
+<<t4>>\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\centering\includegraphics[width=0.92\columnwidth]{fig2_confusion.pdf}
+\caption{Confusion matrix of the best model (test set).}\label{fig:cm}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Best model.} <<bf>> with class balancing wins on validation (<<bk_val>>) and test (macro-F1 <<bk_mf1>>, weighted-F1 <<bk_wf1>>). Balancing raised macro-F1 for every family (LR <<dF_lr>>, SVM <<dF_svm>>, LightGBM <<dF_gb>>) at a small cost in accuracy (LR <<acc_none_lr>> $\to$ <<acc_bal_lr>>): it trades majority-class accuracy for minority recall. Per-class recall is <<r1>>, <<r2>>, <<r3>>, <<r4>>, <<r5>> for 1--5 stars.
+\textbf{Confusions.} <<adj_share>>\% of the <<toterr>> errors are off by one star; 4 vs.\ 5 is the largest confusion (<<e45>> errors, <<e45p>>\%), then 3 vs.\ 4 (<<e34>>) and 2 vs.\ 3 (<<e23>>). Enthusiastic text is often rated 4 or 5, so this is mostly label ambiguity, not only model failure.
+\textbf{Structured features.} They add little beyond the text: macro-F1 is <<struct_mf1>> (structured only), <<text_mf1>> (text only) and <<both_mf1>> (combined); the gain of <<gain>> has a 95\% bootstrap CI of <<ci_lo>> to <<ci_hi>>, which includes 0.
+\textbf{Words.} Strongest 1-star terms: <<w1>>; 5-star: <<w5>>.
+\textbf{3 classes.} Merging into negative (1--2), neutral (3) and positive (4--5) gives accuracy <<t3_acc>> and macro-F1 <<t3_mf1>>; collapsing the 5-class predictions gives <<c3_acc>> and <<c3_mf1>> (neutral recall <<c3_rneu>> vs.\ <<t3_rneu>> for the direct model), so a dedicated 3-class model is better, and it is more actionable for a business (flag negative reviews, watch neutral ones). Scores of 3 and 5 classes are not directly comparable.
+<<EXAMPLES>>
+\textbf{Limitations.} One split and seed; LightGBM was restricted for CPU speed, so its ranking is not conclusive; source reviews are cut at about 500 characters; TF-IDF ignores word order; one retailer only.
+
+\section{Conclusion}
+TF-IDF with logistic regression and class balancing worked best (macro-F1 <<bk_mf1>>), most errors are one star off, and structured metadata did not reliably help. Next we would try transformer embeddings, ordinal-aware losses and full-text reviews.
+
+\section*{AI Use Disclosure}
+{\footnotesize I used Claude (Anthropic) for writing and debugging the notebook code and for drafting the report text and \LaTeX\ layout. The following parts were generated or substantially assisted by AI: all notebook cells and all report sections. I verified this content by re-running the notebook end to end and checking every number in the report against its saved output. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.\par}
+
+{\footnotesize\raggedright
+\renewcommand{\refname}{References}
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}\setlength{\labelsep}{3pt}
+\bibitem{brooks} N.\ Brooks, ``Women's E-Commerce Clothing Reviews,'' Kaggle, 2018. \url{https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews}
+\bibitem{sk} F.\ Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' JMLR, vol.\ 12, pp.\ 2825--2830, 2011.
+\bibitem{lgbm} G.\ Ke \emph{et al.}, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Proc.\ NeurIPS}, 2017.
+\end{thebibliography}}
+\end{document}
