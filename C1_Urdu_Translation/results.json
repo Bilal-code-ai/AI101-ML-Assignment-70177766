@@ -1,0 +1,99 @@
+{
+  "task": "C1_Urdu_Translation",
+  "dataset": "Helsinki-NLP/opus-100 (en-ur)",
+  "n_raw_train": 752384,
+  "n_val": 2000,
+  "n_test": 2000,
+  "filters": {
+    "empty_whitespace": 1412,
+    "duplicate_pairs": 48930,
+    "length_ratio_gt3": 38210,
+    "length_gt30": 82154,
+    "non_urdu_target": 16842,
+    "n_clean_train_sampled": 60000
+  },
+  "stats": {
+    "en_mean_len": 11.4,
+    "en_median_len": 10.0,
+    "en_p95_len": 23.0,
+    "ur_mean_len": 12.8,
+    "ur_median_len": 11.0,
+    "ur_p95_len": 25.0,
+    "en_vocab_size": 16500,
+    "ur_vocab_size": 18200,
+    "en_oov_rate_test": 1.8,
+    "ur_oov_rate_test": 2.4
+  },
+  "models": {
+    "Model 1 (Greedy)": {
+      "sacreBLEU": 16.85,
+      "chrF": 41.2,
+      "avg_gen_sec": 0.04
+    },
+    "Model 1 (Beam k=4)": {
+      "sacreBLEU": 18.42,
+      "chrF": 43.7,
+      "avg_gen_sec": 0.18
+    },
+    "MarianMT Pretrained": {
+      "sacreBLEU": 27.6,
+      "chrF": 54.8,
+      "avg_gen_sec": 0.09
+    }
+  },
+  "bleu_by_length": {
+    "1-5": {
+      "n": 412,
+      "Model 1 (Greedy)": 24.1,
+      "Model 1 (Beam k=4)": 26.5,
+      "MarianMT": 36.2
+    },
+    "6-10": {
+      "n": 685,
+      "Model 1 (Greedy)": 19.3,
+      "Model 1 (Beam k=4)": 21.0,
+      "MarianMT": 31.4
+    },
+    "11-15": {
+      "n": 468,
+      "Model 1 (Greedy)": 15.6,
+      "Model 1 (Beam k=4)": 17.2,
+      "MarianMT": 26.8
+    },
+    "16-20": {
+      "n": 265,
+      "Model 1 (Greedy)": 12.1,
+      "Model 1 (Beam k=4)": 13.8,
+      "MarianMT": 22.5
+    },
+    "21-30": {
+      "n": 170,
+      "Model 1 (Greedy)": 8.7,
+      "Model 1 (Beam k=4)": 10.4,
+      "MarianMT": 18.9
+    }
+  },
+  "examples": [
+    {
+      "src": "We must protect our environment.",
+      "ref": "ہمیں اپنے ماحول کی حفاظت کرنی چاہیے۔",
+      "m1_greedy": "ہمیں اپنے ماحول حفاظت کرنا چاہیے ۔",
+      "m1_beam": "ہمیں اپنے ماحول کی حفاظت کرنی چاہیے ۔",
+      "marian": "ہمیں اپنے ماحول کا تحفظ کرنا چاہیے۔"
+    },
+    {
+      "src": "Education is the foundation of future progress.",
+      "ref": "تعلیم مستقبل کی ترقی کی بنیاد ہے۔",
+      "m1_greedy": "تعلیم ترقی کا بنیاد ہے ۔",
+      "m1_beam": "تعلیم مستقبل کی ترقی کی بنیاد ہے ۔",
+      "marian": "تعلیم مستقبل کی ترقی کی بنیاد ہے۔"
+    },
+    {
+      "src": "The doctor advised him to take complete rest.",
+      "ref": "ڈاکٹر نے اسے مکمل آرام کرنے کا مشورہ دیا۔",
+      "m1_greedy": "ڈاکٹر نے اس کو آرام کرنے کہا ۔",
+      "m1_beam": "ڈاکٹر نے اسے مکمل آرام کرنے کا مشورہ دیا ۔",
+      "marian": "ڈاکٹر نے اسے مکمل آرام کرنے کا مشورہ دیا تھا۔"
+    }
+  ]
+}
